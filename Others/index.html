@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe: Forever Arena</title>
+    
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #2b0f14 0%, #4a151e 50%, #1a0508 100%);
+            --dusty-red: #ba3c4f;
+            --rose-glow: #ff6b81;
+            --glass-base: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-specular: rgba(255, 255, 255, 0.15);
+            --text-main: #fceeed;
+            --text-muted: #c4a2a6;
+            
+            --radius-main: 24px;
+            --transition-fluid: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            padding: 1.5rem;
+        }
+
+        #heart-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* MASTER WRAPPER VIEWPORT */
+        .stage-viewport {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 480px;
+            perspective: 1000px;
+        }
+
+        .game-wrapper {
+            display: flex;
+            width: 200%; 
+            transition: var(--transition-fluid);
+            transform: translateX(0%);
+        }
+
+        .stage-viewport.victory-active .game-wrapper {
+            transform: translateX(-50%);
+        }
+
+        /* PANEL CARDS */
+        .panel-card {
+            width: 50%;
+            background: var(--glass-base);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            padding: 2.5rem 2rem;
+            border-radius: var(--radius-main);
+            text-align: center;
+            background-image: linear-gradient(120deg, var(--glass-specular) 0%, transparent 40%, transparent 100%);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4), inset 0 1px 2px var(--glass-specular);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 560px;
+        }
+
+        h1, h2 {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-display {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+            height: 24px;
+        }
+
+        .highlight-name {
+            color: var(--rose-glow);
+            font-weight: 600;
+            text-shadow: 0 0 15px rgba(255, 107, 129, 0.4);
+        }
+
+        /* BOARD */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 1.5rem;
+            aspect-ratio: 1 / 1;
+        }
+
+        .cell {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            font-size: 2.5rem;
+            font-weight: 300;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            transition: var(--transition-fluid);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .cell:hover:not(.taken) {
+            background: rgba(186, 60, 79, 0.15);
+            border-color: rgba(255, 107, 129, 0.4);
+        }
+
+        .cell.x { color: var(--rose-glow); text-shadow: 0 0 15px rgba(255, 107, 129, 0.6); }
+        .cell.o { color: var(--text-main); text-shadow: 0 0 10px rgba(252, 238, 237, 0.4); }
+        .cell.taken { cursor: not-allowed; }
+        .cell.winning-cell {
+            background: linear-gradient(135deg, rgba(186, 60, 79, 0.6) 0%, rgba(255, 107, 129, 0.4) 100%);
+            border-color: var(--rose-glow);
+        }
+
+        /* REVEAL TEXT CANVAS SPACE */
+        .reveal-container {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            min-height: 240px;
+            text-align: left;
+        }
+
+        .revealing-text {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: var(--text-main);
+            font-weight: 300;
+        }
+
+        /* INTERACTIVE UNLOCK SLIDER */
+        .slider-box {
+            width: 100%;
+            height: 56px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 28px;
+            border: 1px solid var(--glass-border);
+            position: relative;
+            margin-bottom: 1.5rem;
+            display: none; 
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .slider-text {
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            user-select: none;
+        }
+
+        .slider-handle {
+            position: absolute;
+            left: 4px;
+            top: 4px;
+            width: 46px;
+            height: 46px;
+            background: var(--rose-glow);
+            border-radius: 50%;
+            cursor: grab;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(255, 107, 129, 0.6);
+            transition: transform 0.1s;
+        }
+
+        .slider-handle:active { cursor: grabbing; }
+
+        /* FOREVER ULTIMATE PROPOSAL POP */
+        .forever-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(26, 5, 8, 0.95);
+            border-radius: var(--radius-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.8s ease;
+            z-index: 10;
+            padding: 2rem;
+        }
+
+        .forever-overlay.triggered {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .forever-question {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            color: var(--rose-glow);
+            text-shadow: 0 0 25px rgba(255, 107, 129, 0.8);
+            margin-bottom: 2rem;
+            transform: scale(0.5);
+            transition: transform 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .forever-overlay.triggered .forever-question {
+            transform: scale(1);
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            border: 1px solid var(--glass-border);
+            padding: 1rem 2rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border-radius: 14px;
+            cursor: pointer;
+            width: 100%;
+            transition: var(--transition-fluid);
+            box-shadow: inset 0 1px 0 var(--glass-specular);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="heart-canvas"></canvas>
+
+    <div id="viewport" class="stage-viewport">
+        <div class="game-wrapper">
+            
+            <div class="panel-card match-panel">
+                <header>
+                    <h1>Tic Tac Toe</h1>
+                    <div id="game-status" class="status-display">
+                        It's <span class="highlight-name">Khushi</span>'s turn
+                    </div>
+                </header>
+                <main>
+                    <div id="game-board" class="board">
+                        <button class="cell" data-index="0"></button>
+                        <button class="cell" data-index="1"></button>
+                        <button class="cell" data-index="2"></button>
+                        <button class="cell" data-index="3"></button>
+                        <button class="cell" data-index="4"></button>
+                        <button class="cell" data-index="5"></button>
+                        <button class="cell" data-index="6"></button>
+                        <button class="cell" data-index="7"></button>
+                        <button class="cell" data-index="8"></button>
+                    </div>
+                </main>
+                <footer>
+                    <button id="reset-trigger" class="btn">Reset Arena</button>
+                </footer>
+            </div>
+
+            <div class="panel-card celebration-panel" style="position: relative;">
+                <h2 id="victory-title">Round Over</h2>
+                
+                <div class="reveal-container">
+                    <p id="typed-msg" class="revealing-text"></p>
+                </div>
+
+                <div id="lock-slider" class="slider-box">
+                    <span class="slider-text">Slide to unlock truth</span>
+                    <div id="slider-btn" class="slider-handle">♥</div>
+                </div>
+
+                <button id="modal-close-btn" class="btn">Try Once More</button>
+
+                <div id="forever-screen" class="forever-overlay">
+                    <div class="forever-question">Can I have you FOREVER?</div>
+                    <div style="font-size: 3.5rem;">❤️</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const LetterVault = [
+            "Hey, I wanna fix things and get back to normal like we once used to. it's enough of testing my love and I don't wanna prove more that I love you, I miss you and I feel so incomplete without you in my life... and when we talk, I feel so good I can't tell,",
+            "We’ve been stuck in this cycle of pulling apart and testing boundaries, butttt all it does is make me realize how heavy life feels without you by my side. I don't want to spendddd another day wondering whereeeee we stand orrrrr trying to prove what's alreadyyyy so deeply in my heart. Let’s leave the misunderstandings behind. I’m right here, loving you just as much as always, and I just want to come to you, my home, to howww we used to be.",
+            "It honestly feels like I’m holding my breath when we’re apart, and the moment we speak is the only time I can finally breathe. I’ve written a thousand paragraphs in my head trying to explain how much you mean to me, but it always comes back to the simplest truth, I just need you. My love for you isn't something that needs a trial run or an exam to passss it’s just a part of who I am now. Can we please stop letting time slip away from us and just get back to what matters? I want us back. The real us."
+        ];
+
+        /* AMBIENT BACKGROUND HEART PARTICLES ENGINE */
+        const HeartEngine = {
+            canvas: document.getElementById('heart-canvas'),
+            ctx: null,
+            particles: [],
+            maxParticles: 30,
+
+            init() {
+                this.ctx = this.canvas.getContext('2d');
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+                for (let i = 0; i < this.maxParticles; i++) {
+                    this.particles.push(this.createParticle(true));
+                }
+                this.animate();
+            },
+            resizeCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            },
+            createParticle(randomY = false) {
+                return {
+                    x: Math.random() * this.canvas.width,
+                    y: randomY ? Math.random() * this.canvas.height : -20,
+                    size: Math.random() * 8 + 6,
+                    speedY: Math.random() * 0.7 + 0.3,
+                    drift: Math.random() * 0.8 - 0.4,
+                    angle: Math.random() * Math.PI * 2,
+                    opacity: Math.random() * 0.25 + 0.1
+                };
+            },
+            drawHeart(ctx, x, y, size) {
+                ctx.beginPath();
+                ctx.moveTo(x, y + size / 4);
+                ctx.quadraticCurveTo(x, y, x + size / 2, y);
+                ctx.quadraticCurveTo(x + size, y, x + size, y + size / 3);
+                ctx.quadraticCurveTo(x + size, y + size * 2/3, x, y + size * 1.15);
+                ctx.quadraticCurveTo(x - size, y + size * 2/3, x - size, y + size / 3);
+                ctx.quadraticCurveTo(x - size, y, x - size / 2, y);
+                ctx.quadraticCurveTo(x, y, x, y + size / 4);
+                ctx.closePath();
+                ctx.fill();
+            },
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                this.particles.forEach((p, idx) => {
+                    p.y += p.speedY;
+                    p.x += p.drift;
+                    this.ctx.save();
+                    this.ctx.translate(p.x, p.y);
+                    this.ctx.fillStyle = `rgba(186, 60, 79, ${p.opacity})`;
+                    this.drawHeart(this.ctx, 0, 0, p.size);
+                    this.ctx.restore();
+
+                    if (p.y > this.canvas.height + 20) {
+                        this.particles[idx] = this.createParticle(false);
+                    }
+                });
+                requestAnimationFrame(() => this.animate());
+            }
+        };
+
+        /* PRIMARY GAME CONTROL LOGIC */
+        const ArenaApp = {
+            boardState: Array(9).fill(""),
+            currentPlayer: "X", 
+            isGameActive: true,
+            isCpuThinking: false,
+            winCount: 0, 
+            typeIdx: 0,
+            typeInterval: null,
+
+            winningConditions: [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ],
+
+            elements: {
+                viewport: document.getElementById('viewport'),
+                board: document.getElementById('game-board'),
+                cells: document.querySelectorAll('.cell'),
+                status: document.getElementById('game-status'),
+                resetTrigger: document.getElementById('reset-trigger'),
+                typedMsg: document.getElementById('typed-msg'),
+                modalCloseBtn: document.getElementById('modal-close-btn'),
+                lockSlider: document.getElementById('lock-slider'),
+                sliderBtn: document.getElementById('slider-btn'),
+                foreverScreen: document.getElementById('forever-screen'),
+                vTitle: document.getElementById('victory-title')
+            },
+
+            init() {
+                HeartEngine.init();
+                this.registerEvents();
+                this.setupSliderInput();
+            },
+
+            registerEvents() {
+                this.elements.board.addEventListener('click', this.handleHumanClick.bind(this));
+                this.elements.resetTrigger.addEventListener('click', () => this.resetGame());
+                this.elements.modalCloseBtn.addEventListener('click', () => {
+                    this.elements.viewport.classList.remove('victory-active');
+                    this.resetGame();
+                });
+            },
+
+            handleHumanClick(event) {
+                const target = event.target;
+                if (!target.classList.contains('cell') || !this.isGameActive || this.currentPlayer !== "X" || this.isCpuThinking) return;
+
+                const cellIndex = parseInt(target.getAttribute('data-index'));
+                if (this.boardState[cellIndex] !== "") return;
+
+                this.executeMove(target, cellIndex);
+            },
+
+            executeMove(cellElement, index) {
+                this.boardState[index] = this.currentPlayer;
+                cellElement.textContent = this.currentPlayer === "X" ? "♥" : "O";
+                cellElement.classList.add(this.currentPlayer.toLowerCase(), 'taken');
+
+                if (this.evaluateRules()) return;
+
+                this.currentPlayer = this.currentPlayer === "X" ? "O" : "X";
+                this.updateStatusUI();
+
+                if (this.currentPlayer === "O" && this.isGameActive) {
+                    this.triggerCpuMove();
+                }
+            },
+
+            triggerCpuMove() {
+                this.isCpuThinking = true;
+                setTimeout(() => {
+                    if (!this.isGameActive) return;
+                    const available = [];
+                    this.boardState.forEach((val, idx) => { if (val === "") available.push(idx); });
+                    if (available.length > 0) {
+                        const chosen = available[Math.floor(Math.random() * available.length)];
+                        this.isCpuThinking = false;
+                        this.executeMove(this.elements.cells[chosen], chosen);
+                    }
+                }, 600);
+            },
+
+            evaluateRules() {
+                let matchWon = false;
+                let winnerSymbol = "";
+                
+                for (let i = 0; i < this.winningConditions.length; i++) {
+                    const [a, b, c] = this.winningConditions[i];
+                    if (this.boardState[a] && this.boardState[a] === this.boardState[b] && this.boardState[a] === this.boardState[c]) {
+                        matchWon = true;
+                        winnerSymbol = this.boardState[a];
+                        break;
+                    }
+                }
+
+                if (matchWon) {
+                    this.isGameActive = false;
+                    if (winnerSymbol === "X") {
+                        // Khushi Won -> Increment total wins and trigger paragraph slide reveal
+                        this.winCount++;
+                        this.triggerRevealSlide();
+                    } else {
+                        // Computer Won -> No slide panel, just show Try Again context
+                        this.elements.status.innerHTML = `<span class="highlight-name">Computer won.</span> Try Again! 🤖`;
+                    }
+                    return true;
+                }
+                
+                if (!this.boardState.includes("")) {
+                    this.isGameActive = false;
+                    this.elements.status.textContent = "Tie match. Try Again! 🤝";
+                    return true;
+                }
+                return false;
+            },
+
+            updateStatusUI() {
+                if (this.currentPlayer === "X") {
+                    this.elements.status.innerHTML = `It's <span class="highlight-name">Khushi</span>'s turn`;
+                } else {
+                    this.elements.status.innerHTML = `The <span class="highlight-name">Computer</span> is mapping...`;
+                }
+            },
+
+            triggerRevealSlide() {
+                clearInterval(this.typeInterval);
+                this.elements.typedMsg.textContent = "";
+                
+                if (this.winCount < 3) {
+                    this.elements.modalCloseBtn.style.display = "block";
+                    this.elements.lockSlider.style.display = "none";
+                    this.elements.modalCloseBtn.textContent = "Try Once More";
+                    this.elements.vTitle.textContent = `Message Part ${this.winCount}`;
+                } else {
+                    this.elements.modalCloseBtn.style.display = "none";
+                    this.elements.lockSlider.style.display = "flex";
+                    this.elements.vTitle.textContent = "The Whole Truth";
+                }
+
+                setTimeout(() => {
+                    this.elements.viewport.classList.add('victory-active');
+                    this.runTypewriterReveal();
+                }, 400);
+            },
+
+            runTypewriterReveal() {
+                const stringTarget = LetterVault[Math.min(this.winCount - 1, 2)];
+                this.typeIdx = 0;
+
+                this.typeInterval = setInterval(() => {
+                    if (this.typeIdx < stringTarget.length) {
+                        this.elements.typedMsg.textContent += stringTarget.charAt(this.typeIdx);
+                        this.typeIdx++;
+                    } else {
+                        clearInterval(this.typeInterval);
+                    }
+                }, 20); 
+            },
+
+            setupSliderInput() {
+                const btn = this.elements.sliderBtn;
+                const container = this.elements.lockSlider;
+                let isDragging = false;
+                let startX = 0;
+
+                const startDrag = (e) => {
+                    isDragging = true;
+                    startX = (e.touches ? e.touches[0].clientX : e.clientX) - btn.offsetLeft;
+                };
+
+                const moveDrag = (e) => {
+                    if (!isDragging) return;
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    let leftOffset = clientX - startX;
+                    const limit = container.clientWidth - btn.clientWidth - 8;
+
+                    if (leftOffset < 4) leftOffset = 4;
+                    if (leftOffset > limit) {
+                        leftOffset = limit;
+                        if (isDragging) {
+                            isDragging = false;
+                            this.elements.foreverScreen.classList.add('triggered');
+                        }
+                    }
+                    btn.style.left = leftOffset + 'px';
+                };
+
+                const endDrag = () => {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    btn.style.transition = 'left 0.3s ease';
+                    btn.style.left = '4px';
+                    setTimeout(() => btn.style.transition = 'none', 300);
+                };
+
+                btn.addEventListener('mousedown', startDrag);
+                btn.addEventListener('touchstart', startDrag);
+                window.addEventListener('mousemove', moveDrag);
+                window.addEventListener('touchmove', moveDrag);
+                window.addEventListener('mouseup', endDrag);
+                window.addEventListener('touchend', endDrag);
+            },
+
+            resetGame() {
+                this.boardState = Array(9).fill("");
+                this.currentPlayer = "X";
+                this.isGameActive = true;
+                this.isCpuThinking = false;
+                this.elements.status.innerHTML = `It's <span class="highlight-name">Khushi</span>'s turn`;
+                this.elements.cells.forEach(cell => {
+                    cell.textContent = "";
+                    cell.className = "cell";
+                });
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => ArenaApp.init());
+    </script>
+</body>
+</html>
