@@ -8,9 +8,13 @@ import java.util.Scanner;
 public class Main{
     public static void main (String[] args){
         Scanner sc= new Scanner(System.in);
-        int n=sc.nextInt();
-        System.out.println(n);
-        sc.close();
-
+       String a=sc.nextLine();
+       String b=a.toUpperCase();
+       String c=a.toLowerCase();
+       String toFind=sc.nextLine();
+       int c2=a.indexOf(toFind);
+       System.out.println(b);
+       System.out.println(c);
+       System.out.println(c2);
     }
 }
